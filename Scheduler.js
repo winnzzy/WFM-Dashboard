@@ -6,14 +6,24 @@
  * staggered break slots per agent.
  *
  * Business logic:
- *   - Morning shift: 5 fixed break slots (M1–M5)
+ *   - Morning shift: fixed break slots M1–M5 (12:00–2:00 PM)
+ *     plus M0 11:00 AM–12:00 PM, listed last so existing
+ *     agents keep M1/M5 and M0 is only used once M1/M5 are
+ *     full (2026-11-30: with 11 agents on Morning Clara the
+ *     12:00–5:00 PM window could not hold them all)
  *   - Afternoon shift: 5 fixed break slots (A1–A5)
  *   - Night shift: 1 fixed break slot (N1)
+ *   - No break starts before the shift starts or ends after
+ *     it closes: Morning 8 AM–5 PM, Afternoon 11 AM–8 PM,
+ *     Night 8 PM–8 AM (2026-11-30)
  *   - Queue assignment: Uses Agent Roster queue (or all queues only when roster value is Auto)
  *   - Break slots: max 2 agents on break at once per queue
- *     (a free slot is preferred; doubling up only when every
- *     slot is taken, 2026-11-25 — no headcount cap per queue)
+ *     per shift (a free slot is preferred; doubling up only
+ *     when every slot is taken, 2026-11-25 — no headcount
+ *     cap per queue; Morning and Afternoon on the same
+ *     platform count separately, 2026-11-30)
  *   - Never more than 2 overlapping breaks on the same queue
+ *     in the same shift
  */
 
 /**
@@ -27,7 +37,11 @@ var BREAK_SLOTS = {
     { slot: "M2", start: "12:15 PM", end: "1:15 PM" },
     { slot: "M3", start: "12:30 PM", end: "1:30 PM" },
     { slot: "M4", start: "12:45 PM", end: "1:45 PM" },
-    { slot: "M5", start: "1:00 PM",  end: "2:00 PM" }
+    { slot: "M5", start: "1:00 PM",  end: "2:00 PM" },
+    // Listed last on purpose: M1–M5 are tried first, so the
+    // agents already on them keep their times and M0 only
+    // fills once M1/M5 are taken (2026-11-30).
+    { slot: "M0", start: "11:00 AM", end: "12:00 PM" }
   ],
 
   Afternoon: [

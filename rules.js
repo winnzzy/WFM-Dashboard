@@ -17,8 +17,16 @@ var BREAK_WINDOWS = {
   // Widened again 2026-11-25 to 4:00 PM: the 7th Morning
   // Call agent's second break (S4) starts 3:00 PM, and the
   // end is exclusive, so end 15 would have flagged it.
-  Morning:    { start: 11, end: 16 },
-  Afternoon:  { start: 15, end: 17 },
+  // Widened again 2026-11-30 to 5:00 PM: with many agents
+  // on one queue, overflow breaks can start at 4:00 PM
+  // (M8) and must start without an override; the window
+  // still ends at the 5:00 PM shift close.
+  Morning:    { start: 11, end: 17 },
+  // Afternoon widened 2026-11-30 to 8:00 PM for the same
+  // reason: overflow breaks can start at 5, 6 or 7 PM
+  // (A6–A8) and must start without an override; the window
+  // still ends at the 8:00 PM shift close.
+  Afternoon:  { start: 15, end: 20 },
   Night:      { start: 3,  end: 6  }
 };
 

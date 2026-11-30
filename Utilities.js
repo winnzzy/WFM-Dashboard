@@ -138,6 +138,40 @@ const MORNING_CALL_SECOND_BREAK_SLOTS = [
 const MAX_CONCURRENT_BREAKS_PER_QUEUE = 2;
 
 /**
+ * Shift hours (2026-11-30, Winner): Morning 8:00 AM-5:00 PM,
+ * Afternoon 11:00 AM-8:00 PM, Night 8:00 PM-8:00 AM.
+ * No break may start before the shift starts or end after it
+ * closes. The old overflow appended back-to-back slots without
+ * any limit, so with all 9 nesting agents on Morning Clara
+ * (11 agents on one queue) the last two got breaks at 5-6 and
+ * 6-7 PM - after the 5 PM close. That must never happen again.
+ */
+const SHIFT_HOURS = {
+  Morning:   { start: "8:00 AM",  end: "5:00 PM" },
+  Afternoon: { start: "11:00 AM", end: "8:00 PM" },
+  Night:     { start: "8:00 PM",  end: "8:00 AM" }
+};
+
+/**
+ * True when a break sits entirely inside its shift's hours.
+ * Night spans midnight, so its breaks run after midnight on
+ * the schedule date and only the 8:00 AM close binds.
+ */
+function isBreakWithinShiftHours(shift, date, start, end) {
+  var bounds = SHIFT_HOURS[shift];
+  if (!bounds) return true;
+  if (shift === "Night") {
+    var nightClose = buildDateTime(date, bounds.end);
+    return !!nightClose && end.getTime() <= nightClose.getTime();
+  }
+  var shiftStart = buildDateTime(date, bounds.start);
+  var shiftEnd = buildDateTime(date, bounds.end);
+  if (!shiftStart || !shiftEnd) return true;
+  return start.getTime() >= shiftStart.getTime() &&
+    end.getTime() <= shiftEnd.getTime();
+}
+
+/**
  * Call-family queues: "Call" itself, and the combined
  * queues that work the Call queue ("Calls/Clara",
  * "Calls/Clara/Emails", "Email/Calls"). They all use the
@@ -283,6 +317,11 @@ function findBreakAssignment(options) {
         );
       }
 
+      // 2026-11-30: never schedule a break outside shift hours.
+      if (!isBreakWithinShiftHours(options.shift, options.scheduleDate, candidateOut, candidateBack)) {
+        continue;
+      }
+
       for (var q = 0; q < orderedQueueCandidates.length; q++) {
         var candidateQueue = orderedQueueCandidates[q];
 
@@ -292,7 +331,8 @@ function findBreakAssignment(options) {
             candidateQueue,
             candidateOut,
             candidateBack,
-            maxAllowed
+            maxAllowed,
+            options.shift
           )) {
             continue;
           }
@@ -333,7 +373,16 @@ function findBreakAssignment(options) {
         var overflowBack = new Date(latestBack.getTime() + durationMs);
 
         var prefix = String(firstSlot.slot || options.shift.charAt(0)).charAt(0);
-        var maxSlotIndex = options.availableSlots.length;
+        // Highest index among the FIXED slots (not the count:
+        // Morning has M0-M5, six slots but max index 5, so the
+        // first overflow slot is M6, not M7).
+        var maxSlotIndex = 0;
+        options.availableSlots.forEach(function(fixedSlot) {
+          var fixedIdx = parseInt(String(fixedSlot.slot || "").substring(1), 10);
+          if (!isNaN(fixedIdx) && fixedIdx > maxSlotIndex) {
+            maxSlotIndex = fixedIdx;
+          }
+        });
 
         options.scheduledBreaks.forEach(function(assignment) {
           if (assignment.shift !== options.shift) return;
@@ -346,16 +395,63 @@ function findBreakAssignment(options) {
           }
         });
 
-        return {
-          slot: {
-            slot: prefix + String(maxSlotIndex + 1),
-            start: "",
-            end: ""
-          },
-          scheduledOut: overflowOut,
-          scheduledBack: overflowBack,
-          queue: fallbackQueue
-        };
+        // 2026-11-30: the appended slot must end by the shift
+        // close AND respect the per-shift cap (an appended 3-4 PM
+        // slot must not make 3 Morning agents on break at once).
+        // If either fails, double up the latest in-window
+        // OVERFLOW slot for this queue instead (same prefix,
+        // fewer than MAX_CONCURRENT occupants) - fixed
+        // staggered slots are never doubled by exact time, or
+        // three agents would overlap at the edges.
+        if (isBreakWithinShiftHours(options.shift, options.scheduleDate, overflowOut, overflowBack) &&
+            !hasQueueCoverageConflict(options.scheduledBreaks, fallbackQueue, overflowOut, overflowBack, MAX_CONCURRENT_BREAKS_PER_QUEUE, options.shift)) {
+          return {
+            slot: {
+              slot: prefix + String(maxSlotIndex + 1),
+              start: "",
+              end: ""
+            },
+            scheduledOut: overflowOut,
+            scheduledBack: overflowBack,
+            queue: fallbackQueue
+          };
+        }
+
+        var doublable = null;
+        sameQueueBreaks.forEach(function(assignment) {
+          var slotText = String(assignment.slot || "").trim();
+          if (slotText.charAt(0) !== prefix) return;
+          var isFixedSlot = options.availableSlots.some(function(fixedSlot) {
+            return fixedSlot.slot === slotText;
+          });
+          if (isFixedSlot) return;
+          if (!isBreakWithinShiftHours(options.shift, options.scheduleDate, assignment.start, assignment.end)) return;
+          var occupants = sameQueueBreaks.filter(function(b) {
+            return b.start.getTime() === assignment.start.getTime() &&
+              b.end.getTime() === assignment.end.getTime();
+          }).length;
+          if (occupants >= MAX_CONCURRENT_BREAKS_PER_QUEUE) return;
+          if (!doublable || assignment.start.getTime() > doublable.start.getTime()) {
+            doublable = assignment;
+          }
+        });
+
+        if (doublable) {
+          return {
+            slot: {
+              slot: doublable.slot,
+              start: "",
+              end: ""
+            },
+            scheduledOut: doublable.start,
+            scheduledBack: doublable.end,
+            queue: fallbackQueue
+          };
+        }
+
+        // Nothing fits inside shift hours: fall through to
+        // null so generation fails loudly naming the agent,
+        // instead of silently scheduling a break after close.
       }
     }
   }
@@ -538,14 +634,22 @@ function breaksOverlap(startA, endA, startB, endB) {
  * existing overlapping breaks are tolerated: 1 means a free
  * slot only (first pass), 2 means double up (second pass).
  * Defaults to MAX_CONCURRENT_BREAKS_PER_QUEUE.
+ * The cap is per (queue, shift) (2026-11-30): Morning and
+ * Afternoon are separate teams on the same platform, so a
+ * Morning Clara break and an Afternoon Clara break at 3 PM
+ * do not count against each other. Counting them together
+ * capped Morning Clara at 10 agents even though its own
+ * 11 AM-5 PM window holds 12 - a headcount restriction,
+ * which Winner explicitly ruled out.
  * @param {Array<Object>} assignments
  * @param {string} queue
  * @param {Date} start
  * @param {Date} end
  * @param {number} maxAllowed
+ * @param {string} shift
  * @returns {boolean}
  */
-function hasQueueCoverageConflict(assignments, queue, start, end, maxAllowed) {
+function hasQueueCoverageConflict(assignments, queue, start, end, maxAllowed, shift) {
   var queueKey = normalizeQueueName(queue);
   var limit = (typeof maxAllowed === "number" && maxAllowed > 0)
     ? maxAllowed
@@ -554,6 +658,7 @@ function hasQueueCoverageConflict(assignments, queue, start, end, maxAllowed) {
   var overlapping = 0;
   for (var i = 0; i < assignments.length; i++) {
     var assignment = assignments[i];
+    if (shift && assignment.shift !== shift) continue;
     if (normalizeQueueName(assignment.queue) !== queueKey) continue;
     if (breaksOverlap(assignment.start, assignment.end, start, end)) {
       overlapping++;
@@ -566,17 +671,20 @@ function hasQueueCoverageConflict(assignments, queue, start, end, maxAllowed) {
 /**
  * Validates break capacity and queue coverage on a generated schedule.
  * Violation only when more than MAX_CONCURRENT_BREAKS_PER_QUEUE
- * agents are on break at the same instant on one queue — two
- * sharing a slot is allowed (2026-11-25), three is not.
- * Sweep-line check, so staggered slots that merely touch at
- * the edges do not count as overlapping.
+ * agents of the same shift are on break at the same instant on
+ * one queue — two sharing a slot is allowed (2026-11-25), three
+ * is not. The cap is per (queue, shift): a Morning Clara break
+ * and an Afternoon Clara break at 3 PM do not count against
+ * each other (2026-11-30). Sweep-line check, so staggered
+ * slots that merely touch at the edges do not count as
+ * overlapping.
  * @param {Array<Object>} assignments
  */
 function validateGeneratedBreakAssignments(assignments) {
   var byQueue = {};
   assignments.forEach(function(a) {
     if (!shouldEnforceQueueCoverage(a.shift)) return;
-    var key = normalizeQueueName(a.queue);
+    var key = normalizeQueueName(a.queue) + "|" + a.shift;
     if (!byQueue[key]) byQueue[key] = [];
     byQueue[key].push(a);
   });
