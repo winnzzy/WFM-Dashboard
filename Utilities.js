@@ -154,21 +154,25 @@ const SHIFT_HOURS = {
 
 /**
  * True when a break sits entirely inside its shift's hours.
- * Night spans midnight, so its breaks run after midnight on
- * the schedule date and only the 8:00 AM close binds.
+ * The end is STRICT (2026-11-30, Winner): a break must end
+ * BEFORE the shift closes, not at it - a 4:00-5:00 PM break
+ * on a shift closing at 5:00 PM means the agent never comes
+ * back to work. Night spans midnight, so its breaks run after
+ * midnight on the schedule date and only the 8:00 AM close
+ * binds.
  */
 function isBreakWithinShiftHours(shift, date, start, end) {
   var bounds = SHIFT_HOURS[shift];
   if (!bounds) return true;
   if (shift === "Night") {
     var nightClose = buildDateTime(date, bounds.end);
-    return !!nightClose && end.getTime() <= nightClose.getTime();
+    return !!nightClose && end.getTime() < nightClose.getTime();
   }
   var shiftStart = buildDateTime(date, bounds.start);
   var shiftEnd = buildDateTime(date, bounds.end);
   if (!shiftStart || !shiftEnd) return true;
   return start.getTime() >= shiftStart.getTime() &&
-    end.getTime() <= shiftEnd.getTime();
+    end.getTime() < shiftEnd.getTime();
 }
 
 /**
