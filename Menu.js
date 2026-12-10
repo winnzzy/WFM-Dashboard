@@ -30,6 +30,7 @@ function onOpen() {
 
     .addItem("📅 Generate Today's Schedule", "generateTodayFromWeekly")
     .addItem("📆 Generate Tomorrow's Schedule", "generateTomorrowFromWeekly")
+    .addItem("⚡ Peak Cover Mode: " + getPeakCoverMenuLabel(), "togglePeakCoverMode")
     .addItem("🗑 Clear Today's Schedule", "clearTodaySchedule")
 
     .addSeparator()
@@ -68,6 +69,59 @@ function onOpen() {
     )
 
     .addToUi();
+}
+
+
+/**
+ * Label for the Peak Cover Mode menu item, showing the current
+ * state. Wrapped in try/catch so a property read can never stop
+ * the menu from building on open.
+ */
+function getPeakCoverMenuLabel() {
+  try {
+    return isPeakCoverModeOn() ? "ON — Turn OFF" : "OFF — Turn ON";
+  } catch (e) {
+    return "OFF — Turn ON";
+  }
+}
+
+/**
+ * Peak Cover Mode toggle (2026-12-10, Winner): for rare days when
+ * the Lagos team is unavailable and Abuja covers the whole queue.
+ * Flips the PEAK_COVER_MODE Script Property and tells the lead
+ * what changed and what to do next. It changes what the NEXT
+ * generation produces — already-generated schedules do not change
+ * until regenerated (Team Lead → Generate Today's Schedule).
+ * Note: the menu label itself updates the next time the
+ * spreadsheet is opened; the alert below states the new mode.
+ */
+function togglePeakCoverMode() {
+  var ui = SpreadsheetApp.getUi();
+  var nowOn = !isPeakCoverModeOn();
+  setPeakCoverMode(nowOn);
+  if (nowOn) {
+    ui.alert(
+      "Peak Cover Mode: ON",
+      "Peak Cover Mode is now ON.\n\n" +
+      "From the next schedule you generate, no agent on Calls will take a break between 11:00 AM and 2:00 PM (the peak window). " +
+      "Morning Call breaks move to 2:00–4:30 PM. Agents on Clara (chats) and Email are not affected and keep their usual breaks.\n\n" +
+      "To apply it, run Team Lead → Generate Today's Schedule (or Tomorrow's). " +
+      "Already-generated schedules do not change until you regenerate.\n\n" +
+      "To go back to normal breaks, run this again to turn Peak Cover Mode OFF, then regenerate. " +
+      "The menu label updates the next time you open the spreadsheet.",
+      ui.ButtonSet.OK
+    );
+  } else {
+    ui.alert(
+      "Peak Cover Mode: OFF",
+      "Peak Cover Mode is now OFF.\n\n" +
+      "Breaks are back to the normal pattern (Morning Call 11:00 AM–1:00 PM first breaks, 1:30–3:30 PM second breaks).\n\n" +
+      "To apply it, run Team Lead → Generate Today's Schedule (or Tomorrow's). " +
+      "Already-generated schedules do not change until you regenerate. " +
+      "The menu label updates the next time you open the spreadsheet.",
+      ui.ButtonSet.OK
+    );
+  }
 }
 
 

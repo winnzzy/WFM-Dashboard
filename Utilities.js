@@ -125,6 +125,86 @@ const MORNING_CALL_SECOND_BREAK_SLOTS = [
 ];
 
 /**
+ * PEAK COVER MODE (2026-12-10, Winner): a rare, special-occasion
+ * toggle for days when the Lagos team is unavailable and the Abuja
+ * team covers the whole queue. While it is ON, nobody on Calls
+ * takes a break during the peak window, 11:00 AM-2:00 PM, so the
+ * phones stay covered. Agents on Clara (chats) and Email are not
+ * affected — their breaks still run inside the peak window.
+ *
+ * How it works, Morning Call only (Afternoon Call breaks are
+ * already 3:00 PM or later, Night never touches 11 AM-2 PM):
+ *   - First breaks move to the afternoon: P1 2:00-2:30 PM,
+ *     P2 2:30-3:00 PM, P3 3:00-3:30 PM. The list is short on
+ *     purpose: with 5 Call agents the first breaks pack into
+ *     P1-P3 (doubled two at a time) so the latest first break
+ *     ends by 3:30 PM and every agent still has room for a
+ *     second 30 minutes before the 5:00 PM close. A longer
+ *     list would hand the last agent a 4:00-4:30 PM first
+ *     break, after which no second break can fit (it would
+ *     have to end at 5:00 PM, which the strict close rule
+ *     forbids) and generation would fail for that agent.
+ *   - Second breaks use P1-P5 (2:00-4:30 PM), same ~2-hour
+ *     target sort as normal, and are filtered to start at or
+ *     after the first break ends (see the generator).
+ *   - Capacity: peak mode fits up to 5 Morning Call agents
+ *     (the most on any day of the 7-13 Dec week is 5, Friday).
+ *     A 6th agent would fail loudly naming the agent — switch
+ *     the toggle back off if that ever happens.
+ * The mode is a Script Property (PEAK_COVER_MODE = "ON"/"OFF",
+ * default OFF) flipped from Team Lead -> Peak Cover Mode. It
+ * changes what the NEXT generation produces; already-generated
+ * schedules do not change until regenerated. Turning it OFF
+ * restores the exact normal pattern — nothing else is touched.
+ */
+const PEAK_COVER_PROPERTY_KEY = "PEAK_COVER_MODE";
+
+/**
+ * Peak window: no Call break may overlap 11:00 AM-2:00 PM.
+ * A break starting exactly at 2:00 PM is outside the window;
+ * a break ending exactly at 2:00 PM (1:30-2:00) is inside it.
+ */
+const PEAK_WINDOW = { start: "11:00 AM", end: "2:00 PM" };
+
+const PEAK_MORNING_CALL_BREAK_SLOTS = [
+  { slot: "P1", start: "2:00 PM", end: "2:30 PM" },
+  { slot: "P2", start: "2:30 PM", end: "3:00 PM" },
+  { slot: "P3", start: "3:00 PM", end: "3:30 PM" }
+];
+
+const PEAK_MORNING_CALL_SECOND_BREAK_SLOTS = [
+  { slot: "P1", start: "2:00 PM", end: "2:30 PM" },
+  { slot: "P2", start: "2:30 PM", end: "3:00 PM" },
+  { slot: "P3", start: "3:00 PM", end: "3:30 PM" },
+  { slot: "P4", start: "3:30 PM", end: "4:00 PM" },
+  { slot: "P5", start: "4:00 PM", end: "4:30 PM" }
+];
+
+/**
+ * True when Peak Cover Mode is switched on (Script Property
+ * PEAK_COVER_MODE = "ON"). Absent or anything else means OFF.
+ * Safe to call from onOpen and from the simulator: a missing
+ * PropertiesService just means OFF.
+ */
+function isPeakCoverModeOn() {
+  try {
+    return PropertiesService.getScriptProperties()
+      .getProperty(PEAK_COVER_PROPERTY_KEY) === "ON";
+  } catch (e) {
+    return false;
+  }
+}
+
+/**
+ * Switches Peak Cover Mode on or off. Returns the new state.
+ */
+function setPeakCoverMode(on) {
+  PropertiesService.getScriptProperties()
+    .setProperty(PEAK_COVER_PROPERTY_KEY, on ? "ON" : "OFF");
+  return !!on;
+}
+
+/**
  * Maximum agents on break at the same time on one queue
  * (2026-11-25, Winner: no headcount cap per queue). The
  * Scheduler header always said "max 2 agents per slot";
@@ -199,6 +279,9 @@ function isCallFamilyQueue(queue) {
  */
 function getBreakSlotsForShiftAndQueue(shift, queue) {
   if (shift === "Morning" && isCallFamilyQueue(queue)) {
+    if (isPeakCoverModeOn()) {
+      return PEAK_MORNING_CALL_BREAK_SLOTS;
+    }
     return MORNING_CALL_BREAK_SLOTS;
   }
 
@@ -212,6 +295,9 @@ function getBreakSlotsForShiftAndQueue(shift, queue) {
  */
 function getSecondBreakSlotsForShiftAndQueue(shift, queue) {
   if (shift === "Morning" && isCallFamilyQueue(queue)) {
+    if (isPeakCoverModeOn()) {
+      return PEAK_MORNING_CALL_SECOND_BREAK_SLOTS;
+    }
     return MORNING_CALL_SECOND_BREAK_SLOTS;
   }
   return [];

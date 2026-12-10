@@ -437,6 +437,17 @@ function generateFromWeeklySchedule(dayOffset) {
         var bDiff = bStart ? Math.abs(bStart.getTime() - targetSecondStart.getTime()) : 1e15;
         return aDiff - bDiff;
       });
+      // A second break can never start before the first break ends.
+      // In normal mode this changes nothing (second slots start
+      // 1:30 PM, first breaks end by 1:00 PM). In Peak Cover Mode
+      // the first and second slots share the 2:00-4:30 PM window,
+      // so without this the 2-hour sort could hand an agent a
+      // second break earlier than - or at the same time as -
+      // their first break.
+      orderedSecondSlots = orderedSecondSlots.filter(function(s) {
+        var sStart = buildDateTime(scheduleDate, s.start);
+        return sStart && sStart.getTime() >= selectedBack.getTime();
+      });
       var secondAssignment = findBreakAssignment({
         agent: agent.name,
         shift: shift,
@@ -628,6 +639,9 @@ function generateFromWeeklySchedule(dayOffset) {
       ? "\n\nSkipped (in Weekly, not on Roster):\n\u2022 " + skippedAgents.join("\n\u2022 ")
       : "") + "\n\n" +
     "Duration: " + durationSec + " seconds" +
+    (isPeakCoverModeOn()
+      ? "\n\nPeak Cover Mode is ON \u2014 no Call breaks 11:00 AM\u20132:00 PM."
+      : "") +
     "\n\nNext: Team Lead -> Email Today's Break Schedules to notify agents."
   );
 }
