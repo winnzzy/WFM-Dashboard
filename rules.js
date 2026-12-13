@@ -9,25 +9,21 @@
 
 /** Break windows by shift (24-hour format, start inclusive, end exclusive). */
 var BREAK_WINDOWS = {
-  // Morning widened 2026-11-10 for the Morning Call second
-  // break: first breaks run 11:00 AM–1:00 PM and second
-  // breaks 1:30–3:00 PM, so a scheduled second break must
-  // not demand a supervisor override to start. Standard
-  // Morning breaks (12:00 PM–2:00 PM) are inside it too.
-  // Widened again 2026-11-25 to 4:00 PM: the 7th Morning
-  // Call agent's second break (S4) starts 3:00 PM, and the
-  // end is exclusive, so end 15 would have flagged it.
-  // Widened again 2026-11-30 to 5:00 PM: with many agents
-  // on one queue, overflow breaks can start at 4:00 PM
-  // (M8) and must start without an override; the window
-  // still ends at the 5:00 PM shift close.
+  // Harmony pattern (2026-12-13): Morning breaks start
+  // 11:00 AM-3:00 PM (Call firsts 11:00 AM-1:00 PM,
+  // seconds 1:30-3:30 PM, Clara/Email hourly 11 AM-3 PM).
+  // The window runs to the 5:00 PM close so a late
+  // overflow start never demands an override.
   Morning:    { start: 11, end: 17 },
-  // Afternoon widened 2026-11-30 to 8:00 PM for the same
-  // reason: overflow breaks can start at 5, 6 or 7 PM
-  // (A6–A8) and must start without an override; the window
-  // still ends at the 8:00 PM shift close.
-  Afternoon:  { start: 15, end: 20 },
-  Night:      { start: 3,  end: 6  }
+  // Afternoon breaks start 4:00-6:00 PM, after Morning
+  // breaks end, so Morning and Afternoon agents on the
+  // same queue never break at the same time. A start
+  // before 4:00 PM is off-pattern and asks for an
+  // override; the window ends at the 8:00 PM close.
+  Afternoon:  { start: 16, end: 20 },
+  // Night rests are staggered 12:00-3:00 AM and
+  // 3:00-6:00 AM, so the window opens at midnight.
+  Night:      { start: 0,  end: 6  }
 };
 
 /**

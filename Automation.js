@@ -60,7 +60,7 @@ function startBreak() {
 
   // --- Check same-queue conflict + Call queue coverage rule ---
   var queue = sh.getRange(row, COL.QUEUE + 1).getValue();
-  var queueKey = normalizeQueueName(queue);
+  var queueKey = coverageKey(queue);
 
   var data = sh.getRange(
     OPS_DATA_START_ROW,
@@ -79,7 +79,7 @@ function startBreak() {
 
     if (!r[COL.AGENT]) continue;
 
-    var rowQueueKey = normalizeQueueName(r[COL.QUEUE]);
+    var rowQueueKey = coverageKey(r[COL.QUEUE]);
 
     if (rowQueueKey === queueKey && r[COL.STATUS] === STATUS.ON_BREAK) {
       sameQueueOnBreak++;
@@ -97,13 +97,18 @@ function startBreak() {
     }
   }
 
-  // Same limit as generation (2026-11-25): at most
-  // MAX_CONCURRENT_BREAKS_PER_QUEUE agents on break at once
-  // on one queue. The old zero-overlap block would have
-  // refused to start a scheduled doubled break.
-  if (shouldEnforceQueueCoverage(shift) && sameQueueOnBreak >= MAX_CONCURRENT_BREAKS_PER_QUEUE) {
+  // Same limit as generation (2026-12-13, Winner's no-two
+  // rule): no two agents on the same queue on break at
+  // once, across shifts, peak or not. Clara's limit is 3
+  // by coverage; every other queue is 1. See
+  // maxConcurrentForQueue in Utilities.js and RULES.md.
+  var queueLimit = maxConcurrentForQueue(queue);
+  if (sameQueueOnBreak >= queueLimit) {
     SpreadsheetApp.getUi().alert(
-      "Two agents on '" + queue + "' are already on break."
+      queueLimit === 1
+        ? "An agent on '" + queue + "' is already on break. " +
+          "No two agents on the same queue break at the same time."
+        : queueLimit + " agents on '" + queue + "' are already on break."
     );
     return;
   }

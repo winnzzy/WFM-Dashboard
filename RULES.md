@@ -1,0 +1,108 @@
+# Break Rules — CDFC Team Lead Dashboard
+
+Set by Winner, 13 December 2026. These rules bind everyone:
+the dashboard when it generates a schedule, and every team lead
+and agent when breaks are started by hand. If a rule cannot be
+kept, generation stops and names the agent. Nobody silently
+breaks a rule to fit someone in.
+
+## The shifts
+
+- Morning: 8:00 AM – 5:00 PM
+- Afternoon: 11:00 AM – 8:00 PM
+- Night: 8:00 PM – 8:00 AM
+
+No break starts before the shift starts. Every break ends
+strictly before the shift closes, so the agent is back at work
+before close. A break ending exactly at close is not allowed.
+
+## The no-two rule
+
+No two agents on the same queue are on break at the same time,
+peak period or not. This counts across shifts: a Morning break
+and an Afternoon break on the same queue never overlap either.
+
+Call-family queues — Call, Calls/Clara, Calls/Clara/Emails,
+Email/Calls — count as one queue, because they all work the
+phones. Clara (chats) and Email are their own queues.
+
+One exception, by coverage: **Clara** carries more agents than
+every other queue, so Clara may have 2, or even 3, agents on
+break at once on weekdays, especially when Clara coverage is
+high. The dashboard still spreads Clara breaks as evenly as it
+can, so Clara sits at 2 in practice and only reaches 3 when
+Clara headcount forces it.
+
+Every other queue, at all times, peak period included: one
+agent on break, maximum.
+
+## Break lengths
+
+- Morning Call: two 30-minute breaks. The second starts about
+  2 hours after the first ends.
+- Clara, Email, and every Afternoon agent: one 60-minute break.
+- Night: one 3-hour rest.
+
+## The harmony patterns
+
+Breaks run back to back, one after another, so they never
+collide:
+
+- **Morning Call**: first breaks 11:00 AM – 1:30 PM in
+  30-minute slots (M1–M5), second breaks 1:30 – 4:00 PM in
+  the same order (S1–S5). Exactly one Call agent is on break
+  at any moment from 11:00 AM to 4:00 PM.
+- **Morning Clara / Email**: hourly slots 11:00 AM – 4:00 PM
+  (M1–M5).
+- **Afternoon** (every queue): hourly slots 4:00 – 7:00 PM
+  (A1–A3), starting after Morning breaks end, so Morning and
+  Afternoon agents on the same queue never break together.
+- **Night**: rests staggered 12:00 – 3:00 AM (N1) and
+  3:00 – 6:00 AM (N2), so two same-queue night agents never
+  rest at the same time.
+
+## Peak Cover Mode
+
+For rare days when the Lagos team is unavailable and Abuja
+covers the whole queue. Team Lead menu → Peak Cover Mode.
+
+While it is on, nobody on Calls breaks between 11:00 AM and
+2:00 PM, and the no-two rule still holds — peak is absolute.
+Morning Call agents take one 30-minute break each, back to
+back, one at a time, 2:00 – 4:30 PM (P1–P5). There is no
+second break in peak mode: the full 60 minutes cannot fit one
+at a time after 2:00 PM. Clara and Email breaks are not
+affected. Afternoon Call breaks already start at 4:00 PM,
+after the peak window.
+
+The toggle changes the next generated schedule only. Toggle
+first, then generate. Turning it off and regenerating restores
+the normal pattern exactly.
+
+## Capacities the rules allow
+
+Headcount per queue is limited by break time, not by choice.
+Beyond these numbers, generation stops and names the agent:
+
+- Morning Call: 5 agents (a 6th needs 360 minutes of breaks
+  in a 359-minute window).
+- Morning Clara: 15 agents at 3-at-once; sits at 2-at-once up
+  to 10 agents.
+- Morning Email: 5 agents.
+- Afternoon: 3 agents per queue (Clara 9, at 3-at-once).
+- Night: 2 agents per queue (Clara 6, at 3-at-once).
+- Peak mode Morning Call: 5 agents.
+
+## Rules for people
+
+- Never send two agents of the same queue on break together,
+  overrides included, peak period included. The only
+  exception is Clara (up to 3).
+- Start Break on the dashboard enforces the same limits and
+  refuses a start that would break them.
+- A break starting outside its shift's pattern window asks for
+  a supervisor override, and the override is recorded.
+- Queue assignments (who sits on Calls, who sits on Clara)
+  follow the campaign's needs and are the Team Lead's call.
+  The dashboard fits breaks to that split; it never decides
+  the split.
