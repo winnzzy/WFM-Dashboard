@@ -207,7 +207,8 @@ function buildDashboardSheet() {
     .setFontWeight("bold");
 
   // --- Break Overdue Section ---
-  dash.getRange("J24:N24")
+  var sectionRows = dashboardSectionRows();
+  dash.getRange("J" + sectionRows.overdueTitle + ":N" + sectionRows.overdueTitle)
     .merge()
     .setValue("BREAK OVERDUE")
     .setBackground(COLORS.LATE_HEADER_BG)
@@ -223,14 +224,15 @@ function buildDashboardSheet() {
     "Status"
   ];
 
-  dash.getRange("J25:N25").setValues([overdueHeaders]);
+  dash.getRange("J" + sectionRows.overdueHeaders + ":N" + sectionRows.overdueHeaders)
+    .setValues([overdueHeaders]);
 
-  dash.getRange("J25:N25")
+  dash.getRange("J" + sectionRows.overdueHeaders + ":N" + sectionRows.overdueHeaders)
     .setBackground(COLORS.LATE_HEADER_SUB)
     .setFontWeight("bold");
 
   // --- Supervisor Overrides Section ---
-  dash.getRange("J41:N41")
+  dash.getRange("J" + sectionRows.overridesTitle + ":N" + sectionRows.overridesTitle)
     .merge()
     .setValue("SUPERVISOR OVERRIDES")
     .setBackground(COLORS.OVERRIDE_HEADER_BG)
@@ -246,9 +248,10 @@ function buildDashboardSheet() {
     "Supervisor"
   ];
 
-  dash.getRange("J42:N42").setValues([overrideHeaders]);
+  dash.getRange("J" + sectionRows.overridesHeaders + ":N" + sectionRows.overridesHeaders)
+    .setValues([overrideHeaders]);
 
-  dash.getRange("J42:N42")
+  dash.getRange("J" + sectionRows.overridesHeaders + ":N" + sectionRows.overridesHeaders)
     .setBackground(COLORS.OVERRIDE_HEADER_SUB)
     .setFontWeight("bold");
 

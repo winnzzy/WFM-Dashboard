@@ -57,16 +57,23 @@ const ROSTER_COL = {
 
 /**
  * Queue names — single source of truth.
- * The Calls/Clara channel queues (2026-12-15, Winner)
- * pair each Clara channel with Calls, for agents who
- * work the phones and that Clara channel. They are
- * call-family: Morning 2x30 pattern, and they count
- * with the Call queue under the no-two rule.
+ * The Clara channel queues (2026-12-15, Winner) come in
+ * two forms: standalone (chat only, for agents who do
+ * not take calls — own queue, one on break at a time,
+ * Morning 60-minute break like Clara) and Calls/Clara
+ * paired (phones plus that Clara channel — call-family:
+ * Morning 2x30 pattern, count with the Call queue under
+ * the no-two rule).
  */
 const QUEUES = [
   "Call",
   "Email",
   "Clara",
+  "Clara - Former eBanqo",
+  "Clara for Mobile App",
+  "Clara for Self Service",
+  "Clara for WhatsApp",
+  "Clara Mobile App v2",
   "Ebanqo",
   "Calls/Clara/Emails",
   "Calls/Clara",
@@ -78,6 +85,29 @@ const QUEUES = [
   "Email/Calls",
   "Training"
 ];
+
+/**
+ * Dashboard section rows for the right-hand column
+ * (J:N), derived from the queue count so adding queues
+ * can never make Queue Share overwrite Break Overdue
+ * again (2026-12-15: 13 queues pushed Queue Share into
+ * the old Break Overdue rows 24-25). Queue Share title
+ * is row 13, headers 14, one data row per queue from
+ * row 15. Break Overdue and Supervisor Overrides sit
+ * below it with the original gaps.
+ */
+function dashboardSectionRows() {
+  var queueShareLast = 14 + QUEUES.length;
+  var overdueTitle = queueShareLast + 4;
+  return {
+    queueShareLast: queueShareLast,
+    overdueTitle: overdueTitle,
+    overdueHeaders: overdueTitle + 1,
+    overdueData: overdueTitle + 2,
+    overridesTitle: overdueTitle + 17,
+    overridesHeaders: overdueTitle + 18
+  };
+}
 
 /**
  * Morning Call agents get TWO 30-minute breaks, not one

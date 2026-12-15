@@ -85,8 +85,16 @@ function refreshDashboard() {
   dash.getRange("H11").setValue(compliance);
 
   // --- Break Overdue section ---
-  dash.getRange("J22:N64").clearContent();
-  dash.getRange("J24:N24")
+  // Section rows derive from the queue count so Queue
+  // Share can never overwrite this section when queues
+  // are added (2026-12-15). Clearing from just below
+  // Queue Share also wipes the old fixed positions, so
+  // the live sheet heals itself on refresh.
+  var sectionRows = dashboardSectionRows();
+  dash.getRange(sectionRows.queueShareLast + 1, 10, 60, 5)
+    .breakApart()
+    .clearContent();
+  dash.getRange("J" + sectionRows.overdueTitle + ":N" + sectionRows.overdueTitle)
     .breakApart()
     .merge()
     .setValue("BREAK OVERDUE")
@@ -95,15 +103,16 @@ function refreshDashboard() {
     .setFontWeight("bold")
     .setHorizontalAlignment("center");
 
-  dash.getRange("J25:N25").setValues([[
-    "Agent",
-    "Queue",
-    "Expected Back",
-    "Minutes Overdue",
-    "Status"
-  ]]);
+  dash.getRange("J" + sectionRows.overdueHeaders + ":N" + sectionRows.overdueHeaders)
+    .setValues([[
+      "Agent",
+      "Queue",
+      "Expected Back",
+      "Minutes Overdue",
+      "Status"
+    ]]);
 
-  dash.getRange("J25:N25")
+  dash.getRange("J" + sectionRows.overdueHeaders + ":N" + sectionRows.overdueHeaders)
     .setBackground(COLORS.LATE_HEADER_SUB)
     .setFontWeight("bold");
 
@@ -134,10 +143,34 @@ function refreshDashboard() {
   }
 
   if (overdueOutput.length > 0) {
-    dash.getRange(26, 10, overdueOutput.length, 5).setValues(overdueOutput);
-    dash.getRange(26, 12, overdueOutput.length, 1)
+    dash.getRange(sectionRows.overdueData, 10, overdueOutput.length, 5)
+      .setValues(overdueOutput);
+    dash.getRange(sectionRows.overdueData, 12, overdueOutput.length, 1)
       .setNumberFormat("h:mm AM/PM");
   }
+
+  // --- Supervisor Overrides section (rewritten each
+  // refresh so it survives the clear above) ---
+  dash.getRange("J" + sectionRows.overridesTitle + ":N" + sectionRows.overridesTitle)
+    .merge()
+    .setValue("SUPERVISOR OVERRIDES")
+    .setBackground(COLORS.OVERRIDE_HEADER_BG)
+    .setFontColor(COLORS.HEADER_TEXT)
+    .setFontWeight("bold")
+    .setHorizontalAlignment("center");
+
+  dash.getRange("J" + sectionRows.overridesHeaders + ":N" + sectionRows.overridesHeaders)
+    .setValues([[
+      "Agent",
+      "Queue",
+      "Override Time",
+      "Reason",
+      "Supervisor"
+    ]]);
+
+  dash.getRange("J" + sectionRows.overridesHeaders + ":N" + sectionRows.overridesHeaders)
+    .setBackground(COLORS.OVERRIDE_HEADER_SUB)
+    .setFontWeight("bold");
 
   // --- Agent Status section ---
   dash.getRange("A38:H100").clearContent();
