@@ -22,18 +22,13 @@ No two agents on the same queue are on break at the same time,
 peak period or not. This counts across shifts: a Morning break
 and an Afternoon break on the same queue never overlap either.
 
-Call-family queues — Call, Email/Calls, and every Calls/Clara
-queue, including the Clara channels paired with Calls
-(Calls/Clara - Former eBanqo, Calls/Clara for Mobile App,
-Calls/Clara for Self Service, Calls/Clara for WhatsApp,
-Calls/Clara Mobile App v2) — count as one queue, because they
-all work the phones. Clara (chats), Email, and each standalone
-Clara channel (Clara - Former eBanqo, Clara for Mobile App,
-Clara for Self Service, Clara for WhatsApp, Clara Mobile
-App v2 — chat only, for agents who do not take calls) are
-their own queues, one agent on break at a time. An agent
-paired with Calls counts toward the Morning Call capacity
-of 5.
+Call-family queues — Call, Calls/Clara, Calls/Clara/Emails,
+Email/Calls — count as one queue, because they all work the
+phones. Clara (chats), Email, and each Clara channel
+(Clara - Former eBanqo, Clara for Mobile App, Clara for
+Self Service, Clara for WhatsApp, Clara Mobile App v2 —
+chat only, standalone, for agents who do not take calls)
+are their own queues, one agent on break at a time.
 
 One exception, by coverage: **Clara** carries more agents than
 every other queue, so Clara may have 2, or even 3, agents on
