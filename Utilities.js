@@ -57,12 +57,13 @@ const ROSTER_COL = {
 
 /**
  * Queue names — single source of truth.
- * The Clara channel queues (2026-12-15, Winner) stand
- * alone: chat only, for agents who do not take calls —
- * own queue each, one on break at a time, Morning
- * 60-minute break like Clara. They are NOT paired with
- * Calls; an agent who also takes calls goes on
- * Calls/Clara.
+ * The Clara channel queues (2026-12-15, Winner) come in
+ * two forms, so an agent can be put on either: standalone
+ * (only that Clara queue, without calls — own queue, one
+ * on break at a time, Morning 60-minute break like Clara)
+ * or Calls/Clara paired (calls plus that Clara queue —
+ * call-family: Morning 2x30 pattern, count with the Call
+ * queue under the no-two rule).
  */
 const QUEUES = [
   "Call",
@@ -76,6 +77,11 @@ const QUEUES = [
   "Ebanqo",
   "Calls/Clara/Emails",
   "Calls/Clara",
+  "Calls/Clara - Former eBanqo",
+  "Calls/Clara for Mobile App",
+  "Calls/Clara for Self Service",
+  "Calls/Clara for WhatsApp",
+  "Calls/Clara Mobile App v2",
   "Email/Calls",
   "Training"
 ];
