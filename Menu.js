@@ -66,6 +66,7 @@ function onOpen() {
         .addItem("⚡ Reinstall Triggers", "reinstallTriggers")
         .addItem("🔔 Install Notification Triggers", "installNotificationTriggers")
         .addItem("📊 System Report", "showSystemReport")
+        .addItem("🔽 Refresh Queue Dropdowns", "refreshQueueDropdownsMenu")
     )
 
     .addToUi();
@@ -229,5 +230,23 @@ function clearTodaySchedule() {
     "cleared successfully.\n\n" +
     "Weekly Schedule and Agent Roster remain untouched.",
     ui.ButtonSet.OK
+  );
+}
+
+/**
+ * Re-applies the Agent Roster dropdowns from the current
+ * queue list (2026-12-15): run this after queues are added
+ * or renamed in code so the Queue dropdown in the sheet
+ * offers the new names. Existing roster values are not
+ * changed.
+ */
+function refreshQueueDropdownsMenu() {
+  applyRosterValidation();
+  SpreadsheetApp.getUi().alert(
+    "Queue Dropdowns Refreshed",
+    "The Agent Roster Queue dropdown now offers:\n\n" +
+    ["Auto"].concat(QUEUES).join("\n") +
+    "\n\nExisting roster values were not changed.",
+    SpreadsheetApp.getUi().ButtonSet.OK
   );
 }

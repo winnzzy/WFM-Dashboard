@@ -57,6 +57,11 @@ const ROSTER_COL = {
 
 /**
  * Queue names — single source of truth.
+ * The Calls/Clara channel queues (2026-12-15, Winner)
+ * pair each Clara channel with Calls, for agents who
+ * work the phones and that Clara channel. They are
+ * call-family: Morning 2x30 pattern, and they count
+ * with the Call queue under the no-two rule.
  */
 const QUEUES = [
   "Call",
@@ -65,6 +70,11 @@ const QUEUES = [
   "Ebanqo",
   "Calls/Clara/Emails",
   "Calls/Clara",
+  "Calls/Clara - Former eBanqo",
+  "Calls/Clara for Mobile App",
+  "Calls/Clara for Self Service",
+  "Calls/Clara for WhatsApp",
+  "Calls/Clara Mobile App v2",
   "Email/Calls",
   "Training"
 ];
@@ -260,17 +270,17 @@ function isBreakWithinShiftHours(shift, date, start, end) {
 }
 
 /**
- * Call-family queues: "Call" itself, and the combined
- * queues that work the Call queue ("Calls/Clara",
- * "Calls/Clara/Emails", "Email/Calls"). They all use the
- * Morning Call 30-minute pattern when on Morning shift.
+ * Call-family queues: "Call" itself, "Email/Calls", and
+ * every "Calls/..." combined queue, including the Clara
+ * channels paired with Calls. They all use the Morning
+ * Call 30-minute pattern when on Morning shift and count
+ * as one queue under the no-two rule.
  */
 function isCallFamilyQueue(queue) {
   var queueKey = normalizeQueueName(queue);
   return queueKey === "call" ||
-    queueKey === "calls/clara/emails" ||
-    queueKey === "calls/clara" ||
-    queueKey === "email/calls";
+    queueKey === "email/calls" ||
+    queueKey.indexOf("calls/") === 0;
 }
 
 /**

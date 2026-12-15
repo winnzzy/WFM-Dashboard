@@ -309,9 +309,22 @@ function generateFromWeeklySchedule(dayOffset) {
   // =========================================================
   var skippedAgents = missingAgents.slice();
 
-  // Prioritize fixed roster queues before Auto so flexible agents
-  // do not block fixed-queue assignments.
+  // Assign Morning agents first, then Afternoon, then Night
+  // (2026-12-15): in Peak Cover Mode the last Morning Call
+  // break (P5, 4:00-4:30 PM) overlaps the first Afternoon
+  // slot (A1, 4:00-5:00 PM), so Morning must claim its
+  // breaks first and the Afternoon agent slides to A2.
+  // Within a shift, fixed roster queues go before Auto so
+  // flexible agents do not block fixed-queue assignments.
+  // Roster order is otherwise preserved (stable sort).
+  var shiftOrder = { "Morning": 0, "Afternoon": 1, "Night": 2 };
   activeAgents.sort(function(a, b) {
+    var aShift = shiftOrder[a.shift];
+    var bShift = shiftOrder[b.shift];
+    if (aShift === undefined) aShift = 3;
+    if (bShift === undefined) bShift = 3;
+    if (aShift !== bShift) return aShift - bShift;
+
     var aIsAuto = String(a.preferredQueue || "").trim() === "Auto";
     var bIsAuto = String(b.preferredQueue || "").trim() === "Auto";
 
