@@ -332,6 +332,33 @@ function generateFromWeeklySchedule(dayOffset) {
     return aIsAuto ? 1 : -1;
   });
 
+  // Coverage caps scale with the day's headcount
+  // (2026-12-21): no-two holds while a queue fits its
+  // break slots; beyond that the limit rises just enough
+  // that everyone gets their breaks and generation never
+  // fails on capacity. Auto agents count toward every
+  // queue on their shift, since they can land anywhere.
+  var groupShiftCounts = {};
+  var autoShiftCounts = {};
+  activeAgents.forEach(function(agent) {
+    if (String(agent.preferredQueue || "").trim() === "Auto") {
+      autoShiftCounts[agent.shift] = (autoShiftCounts[agent.shift] || 0) + 1;
+      return;
+    }
+    var id = coverageKey(agent.preferredQueue) + "|" + agent.shift;
+    groupShiftCounts[id] = (groupShiftCounts[id] || 0) + 1;
+  });
+  var capOverrides = {};
+  Object.keys(groupShiftCounts).forEach(function(id) {
+    var parts = id.split("|");
+    var headcount = groupShiftCounts[id] + (autoShiftCounts[parts[1]] || 0);
+    var cap = coverageCapFor(parts[0], parts[1], headcount);
+    if (!capOverrides[parts[0]] || cap > capOverrides[parts[0]]) {
+      capOverrides[parts[0]] = cap;
+    }
+  });
+  setCoverageCapOverrides(capOverrides);
+
   // =========================================================
   // STEP 5 — Run Scheduler logic (same rules as generateDailySchedule)
   // =========================================================

@@ -34,6 +34,14 @@ App v2 — only that queue, without calls) are their own
 queues, one agent on break at a time. An agent paired with
 Calls counts toward the Morning Call capacity of 5.
 
+The limit scales with coverage: when more agents are put on
+a queue than its break slots hold — for example Clara is
+down and many agents move to Calls — the limit rises just
+enough that everyone still gets their breaks (10 Morning
+Call agents = 2 on break at a time, 8 still on the phones).
+Generation never fails because a queue is over capacity;
+the no-two limit holds whenever the headcount fits.
+
 One exception, by coverage: **Clara** carries more agents than
 every other queue, so Clara may have 2, or even 3, agents on
 break at once on weekdays, especially when Clara coverage is

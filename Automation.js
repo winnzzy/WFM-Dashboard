@@ -71,6 +71,7 @@ function startBreak() {
 
   var sameQueueOnBreak = 0;
   var otherCallOnQueue = 0;
+  var sameGroupShiftCount = 0;
 
   for (var i = 0; i < data.length; i++) {
 
@@ -80,6 +81,10 @@ function startBreak() {
     if (!r[COL.AGENT]) continue;
 
     var rowQueueKey = coverageKey(r[COL.QUEUE]);
+
+    if (rowQueueKey === queueKey && r[COL.SHIFT] === shift) {
+      sameGroupShiftCount++;
+    }
 
     if (rowQueueKey === queueKey && r[COL.STATUS] === STATUS.ON_BREAK) {
       sameQueueOnBreak++;
@@ -97,12 +102,14 @@ function startBreak() {
     }
   }
 
-  // Same limit as generation (2026-12-13, Winner's no-two
-  // rule): no two agents on the same queue on break at
-  // once, across shifts, peak or not. Clara's limit is 3
-  // by coverage; every other queue is 1. See
-  // maxConcurrentForQueue in Utilities.js and RULES.md.
-  var queueLimit = maxConcurrentForQueue(queue);
+  // Same limit as generation (2026-12-13 no-two rule,
+  // scaling with coverage since 2026-12-21): one agent
+  // per queue on break at a time (Clara 3) while the
+  // headcount fits the break slots; when more agents
+  // are on the queue than the slots hold, the limit
+  // rises just enough that scheduled breaks can start.
+  // See coverageCapFor in Utilities.js and RULES.md.
+  var queueLimit = coverageCapFor(queue, shift, sameGroupShiftCount);
   if (sameQueueOnBreak >= queueLimit) {
     SpreadsheetApp.getUi().alert(
       queueLimit === 1

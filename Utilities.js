@@ -258,7 +258,40 @@ function coverageKey(queue) {
  * 1, peak period or not (the no-two rule).
  */
 function maxConcurrentForQueue(queue) {
-  return coverageKey(queue) === "clara" ? 3 : 1;
+  var base = coverageKey(queue) === "clara" ? 3 : 1;
+  var override = COVERAGE_CAP_OVERRIDES[coverageKey(queue)];
+  return override && override > base ? override : base;
+}
+
+/**
+ * Per-generation cap overrides by coverage group, set by
+ * the generator from the day's headcount (2026-12-21).
+ * Empty outside generation; runtime Start Break computes
+ * its cap from today's headcount instead.
+ */
+var COVERAGE_CAP_OVERRIDES = {};
+
+function setCoverageCapOverrides(overrides) {
+  COVERAGE_CAP_OVERRIDES = overrides || {};
+}
+
+/**
+ * The no-two rule scales with coverage (2026-12-21,
+ * Winner): one agent per queue on break at a time
+ * (Clara 3) WHILE the headcount fits the break slots.
+ * When more agents are put on a queue than the slots
+ * hold — e.g. Clara down and many agents moved to
+ * Calls — the limit rises just enough that everyone
+ * still gets their breaks: Morning slots 5 (first and
+ * second breaks, peak 5), Afternoon 3, Night 2. Ten
+ * Morning Call agents = 2 on break at a time, leaving
+ * 8 on the phones; generation never fails on capacity.
+ */
+function coverageCapFor(queue, shift, headcount) {
+  var base = coverageKey(queue) === "clara" ? 3 : 1;
+  var slots = shift === "Afternoon" ? 3 : shift === "Night" ? 2 : 5;
+  var needed = Math.ceil((headcount || 0) / slots);
+  return needed > base ? needed : base;
 }
 
 /**
@@ -588,9 +621,39 @@ function findBreakAssignment(options) {
           };
         }
 
-        // Nothing fits inside shift hours: fall through to
-        // null so generation fails loudly naming the agent,
-        // instead of silently scheduling a break after close.
+        // Last resort (2026-12-21, Winner): never leave an
+        // agent without a break and never fail generation
+        // because a queue is over capacity. Share the
+        // emptiest in-window slot; the cap override rises
+        // to match so validation agrees. Breaks still stay
+        // inside shift hours.
+        var emptiest = null;
+        options.availableSlots.forEach(function(slot) {
+          var out = buildDateTime(options.scheduleDate, slot.start);
+          var back = buildDateTime(options.scheduleDate, slot.end);
+          if (!out || !back) return;
+          if (!isBreakWithinShiftHours(options.shift, options.scheduleDate, out, back)) return;
+          var occupants = sameQueueBreaks.filter(function(b) {
+            return breaksOverlap(b.start, b.end, out, back);
+          }).length;
+          if (!emptiest || occupants < emptiest.occupants) {
+            emptiest = { slot: slot, out: out, back: back, occupants: occupants };
+          }
+        });
+        if (emptiest) {
+          var fallbackKey = coverageKey(fallbackQueue);
+          var neededCap = emptiest.occupants + 1;
+          if (!COVERAGE_CAP_OVERRIDES[fallbackKey] ||
+              COVERAGE_CAP_OVERRIDES[fallbackKey] < neededCap) {
+            COVERAGE_CAP_OVERRIDES[fallbackKey] = neededCap;
+          }
+          return {
+            slot: emptiest.slot,
+            scheduledOut: emptiest.out,
+            scheduledBack: emptiest.back,
+            queue: fallbackQueue
+          };
+        }
       }
     }
   }
