@@ -79,8 +79,8 @@ collide:
   break ends after 5:00 PM — nothing runs close to the
   8:00 PM close.
 - **Night**: rests staggered 12:00 – 3:00 AM (N1) and
-  3:00 – 6:00 AM (N2), so two same-queue night agents never
-  rest at the same time.
+  3:00 – 6:00 AM (N2). Only one Night agent rests at a time,
+  whatever queues the night agents are on.
 
 ## Peak Cover Mode
 

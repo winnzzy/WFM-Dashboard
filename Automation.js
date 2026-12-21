@@ -82,15 +82,18 @@ function startBreak() {
 
     var rowQueueKey = coverageKey(r[COL.QUEUE]);
 
-    if (rowQueueKey === queueKey && r[COL.SHIFT] === shift) {
+    if (r[COL.SHIFT] === shift &&
+        (shift === "Night" || rowQueueKey === queueKey)) {
       sameGroupShiftCount++;
     }
 
     // No-two counts within the shift (2026-12-21), same
     // as generation: a Morning agent on break does not
-    // block an Afternoon agent's scheduled break.
-    if (rowQueueKey === queueKey && r[COL.SHIFT] === shift &&
-        r[COL.STATUS] === STATUS.ON_BREAK) {
+    // block an Afternoon agent's scheduled break. Night
+    // counts every queue: one Night agent rests at a
+    // time, 12-3 AM and 3-6 AM.
+    if (r[COL.SHIFT] === shift && r[COL.STATUS] === STATUS.ON_BREAK &&
+        (shift === "Night" || rowQueueKey === queueKey)) {
       sameQueueOnBreak++;
     }
 

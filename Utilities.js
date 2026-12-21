@@ -258,7 +258,12 @@ function coverageKey(queue) {
  * 1, peak period or not (the no-two rule).
  */
 function maxConcurrentForQueue(queue, shift) {
-  var base = coverageKey(queue) === "clara" ? 3 : 1;
+  // Night is one agent resting at a time across ALL
+  // queues (2026-12-21, Winner): 12-3 AM and 3-6 AM,
+  // Clara included. The Clara 3-at-once exception is
+  // daytime only.
+  var base = shift === "Night" ? 1
+    : coverageKey(queue) === "clara" ? 3 : 1;
   // Overrides are per coverage group AND shift
   // (2026-12-21): a Morning queue over capacity must
   // never loosen the Night limit — two Night agents on
@@ -297,7 +302,8 @@ function setCoverageCapOverrides(overrides) {
  * crowded Morning never loosens Night.
  */
 function coverageCapFor(queue, shift, headcount) {
-  var base = coverageKey(queue) === "clara" ? 3 : 1;
+  var base = shift === "Night" ? 1
+    : coverageKey(queue) === "clara" ? 3 : 1;
   var slots = shift === "Night" ? 2 : 5;
   var needed = Math.ceil((headcount || 0) / slots);
   return needed > base ? needed : base;
@@ -549,8 +555,10 @@ function findBreakAssignment(options) {
     var fallbackCap = maxConcurrentForQueue(fallbackQueue, options.shift);
 
     var sameQueueBreaks = options.scheduledBreaks.filter(function(assignment) {
-      return coverageKey(assignment.queue) === coverageKey(fallbackQueue) &&
-        assignment.shift === options.shift;
+      if (assignment.shift !== options.shift) return false;
+      // Night rests stagger across all queues (2026-12-21).
+      if (options.shift === "Night") return true;
+      return coverageKey(assignment.queue) === coverageKey(fallbackQueue);
     });
 
     if (sameQueueBreaks.length > 0 && options.availableSlots.length > 0) {
@@ -874,7 +882,10 @@ function hasQueueCoverageConflict(assignments, queue, start, end, maxAllowed, sh
   var overlapping = 0;
   for (var i = 0; i < assignments.length; i++) {
     var assignment = assignments[i];
-    if (coverageKey(assignment.queue) !== key) continue;
+    // Night: one agent rests at a time across all queues
+    // (2026-12-21, Winner), so every Night break counts,
+    // whatever queue it is on.
+    if (shift !== "Night" && coverageKey(assignment.queue) !== key) continue;
     // No-two applies within a shift (2026-12-21):
     // Afternoon breaks end by 5:00 PM, inside the
     // Morning break window, so Morning and Afternoon
@@ -903,7 +914,11 @@ function hasQueueCoverageConflict(assignments, queue, start, end, maxAllowed, sh
 function validateGeneratedBreakAssignments(assignments) {
   var byQueue = {};
   assignments.forEach(function(a) {
-    var key = coverageKey(a.queue) + "|" + a.shift;
+    // Night is one group across all queues (2026-12-21):
+    // only one Night agent rests at a time.
+    var key = a.shift === "Night"
+      ? "night|Night"
+      : coverageKey(a.queue) + "|" + a.shift;
     if (!byQueue[key]) byQueue[key] = [];
     byQueue[key].push(a);
   });

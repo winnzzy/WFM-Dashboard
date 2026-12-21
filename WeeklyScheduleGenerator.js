@@ -356,6 +356,19 @@ function generateFromWeeklySchedule(dayOffset) {
     // never loosen the Night limit (2026-12-21).
     capOverrides[id] = coverageCapFor(parts[0], parts[1], headcount);
   });
+  // Night rests stagger across all queues (2026-12-21):
+  // the Night limit comes from the total Night headcount,
+  // so two Night agents always rest 12-3 AM and 3-6 AM
+  // whatever queues they are on.
+  var nightTotal = 0;
+  activeAgents.forEach(function(agent) {
+    if (agent.shift === "Night") nightTotal++;
+  });
+  Object.keys(capOverrides).forEach(function(id) {
+    if (id.split("|")[1] === "Night") {
+      capOverrides[id] = coverageCapFor(id.split("|")[0], "Night", nightTotal);
+    }
+  });
   setCoverageCapOverrides(capOverrides);
 
   // =========================================================
