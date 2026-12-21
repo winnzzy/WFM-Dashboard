@@ -352,10 +352,9 @@ function generateFromWeeklySchedule(dayOffset) {
   Object.keys(groupShiftCounts).forEach(function(id) {
     var parts = id.split("|");
     var headcount = groupShiftCounts[id] + (autoShiftCounts[parts[1]] || 0);
-    var cap = coverageCapFor(parts[0], parts[1], headcount);
-    if (!capOverrides[parts[0]] || cap > capOverrides[parts[0]]) {
-      capOverrides[parts[0]] = cap;
-    }
+    // Keyed by group AND shift: a crowded Morning must
+    // never loosen the Night limit (2026-12-21).
+    capOverrides[id] = coverageCapFor(parts[0], parts[1], headcount);
   });
   setCoverageCapOverrides(capOverrides);
 

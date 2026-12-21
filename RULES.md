@@ -19,8 +19,11 @@ before close. A break ending exactly at close is not allowed.
 ## The no-two rule
 
 No two agents on the same queue are on break at the same time,
-peak period or not. This counts across shifts: a Morning break
-and an Afternoon break on the same queue never overlap either.
+peak period or not. This counts within each shift: Afternoon
+breaks end by 5:00 PM, inside the Morning break window, so a
+Morning and an Afternoon agent on the same queue may break at
+the same time, but within Morning, within Afternoon, and
+within Night the limit always holds.
 
 Call-family queues — Call, Email/Calls, and every Calls/Clara
 queue, including each Clara channel paired with Calls
@@ -70,9 +73,11 @@ collide:
   at any moment from 11:00 AM to 4:00 PM.
 - **Morning Clara / Email**: hourly slots 11:00 AM – 4:00 PM
   (M1–M5).
-- **Afternoon** (every queue): hourly slots 4:00 – 7:00 PM
-  (A1–A3), starting after Morning breaks end, so Morning and
-  Afternoon agents on the same queue never break together.
+- **Afternoon** (every queue): hourly slots 12:00 – 5:00 PM
+  (A1–A5, filled mid-shift first: 2:00–3:00, 3:00–4:00,
+  4:00–5:00, then 1:00–2:00, 12:00–1:00). No Afternoon
+  break ends after 5:00 PM — nothing runs close to the
+  8:00 PM close.
 - **Night**: rests staggered 12:00 – 3:00 AM (N1) and
   3:00 – 6:00 AM (N2), so two same-queue night agents never
   rest at the same time.
@@ -88,8 +93,7 @@ Morning Call agents take one 30-minute break each, back to
 back, one at a time, 2:00 – 4:30 PM (P1–P5). There is no
 second break in peak mode: the full 60 minutes cannot fit one
 at a time after 2:00 PM. Clara and Email breaks are not
-affected. Afternoon Call breaks already start at 4:00 PM,
-after the peak window.
+affected.
 
 The toggle changes the next generated schedule only. Toggle
 first, then generate. Turning it off and regenerating restores
@@ -97,17 +101,22 @@ the normal pattern exactly.
 
 ## Capacities the rules allow
 
-Headcount per queue is limited by break time, not by choice.
-Beyond these numbers, generation stops and names the agent:
+One-at-a-time capacities (Clara 3-at-once). Beyond these
+numbers the limit scales up just enough that everyone still
+gets their breaks — generation never fails on capacity. The
+limit is per shift: a crowded Morning never loosens Night,
+so two same-queue night agents always rest one at a time.
 
-- Morning Call: 5 agents (a 6th needs 360 minutes of breaks
-  in a 359-minute window).
+- Morning Call: 5 agents one-at-a-time (10 at 2-at-once,
+  15 at 3-at-once).
 - Morning Clara: 15 agents at 3-at-once; sits at 2-at-once up
   to 10 agents.
-- Morning Email: 5 agents.
-- Afternoon: 3 agents per queue (Clara 9, at 3-at-once).
-- Night: 2 agents per queue (Clara 6, at 3-at-once).
-- Peak mode Morning Call: 5 agents.
+- Morning Email: 5 agents one-at-a-time.
+- Afternoon: 5 agents per queue one-at-a-time (Clara 15, at
+  3-at-once).
+- Night: 2 agents per queue one-at-a-time (Clara 6, at
+  3-at-once).
+- Peak mode Morning Call: 5 agents one-at-a-time.
 
 ## Rules for people
 

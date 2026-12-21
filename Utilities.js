@@ -229,7 +229,7 @@ function setPeakCoverMode(on) {
  * rule set for machine and human is in RULES.md.
  *
  * No two agents on the same queue are on break at the
- * same time, peak period or not, across shifts: a
+ * same time, peak period or not, within a shift: a
  * Morning break and an Afternoon break on the same
  * queue never overlap either. Call-family queues (Call,
  * Calls/Clara, Calls/Clara/Emails, Email/Calls) count
@@ -257,9 +257,16 @@ function coverageKey(queue) {
  * same instant. Clara 3 by coverage; every other queue
  * 1, peak period or not (the no-two rule).
  */
-function maxConcurrentForQueue(queue) {
+function maxConcurrentForQueue(queue, shift) {
   var base = coverageKey(queue) === "clara" ? 3 : 1;
-  var override = COVERAGE_CAP_OVERRIDES[coverageKey(queue)];
+  // Overrides are per coverage group AND shift
+  // (2026-12-21): a Morning queue over capacity must
+  // never loosen the Night limit — two Night agents on
+  // the same queue still rest one at a time, 12-3 AM
+  // and 3-6 AM.
+  var override = shift
+    ? COVERAGE_CAP_OVERRIDES[coverageKey(queue) + "|" + shift]
+    : null;
   return override && override > base ? override : base;
 }
 
@@ -283,13 +290,15 @@ function setCoverageCapOverrides(overrides) {
  * hold — e.g. Clara down and many agents moved to
  * Calls — the limit rises just enough that everyone
  * still gets their breaks: Morning slots 5 (first and
- * second breaks, peak 5), Afternoon 3, Night 2. Ten
- * Morning Call agents = 2 on break at a time, leaving
- * 8 on the phones; generation never fails on capacity.
+ * second breaks, peak 5), Afternoon 5 (hourly, ending
+ * by 5:00 PM), Night 2. Ten Morning Call agents = 2 on
+ * break at a time, leaving 8 on the phones; generation
+ * never fails on capacity. The limit is per shift: a
+ * crowded Morning never loosens Night.
  */
 function coverageCapFor(queue, shift, headcount) {
   var base = coverageKey(queue) === "clara" ? 3 : 1;
-  var slots = shift === "Afternoon" ? 3 : shift === "Night" ? 2 : 5;
+  var slots = shift === "Night" ? 2 : 5;
   var needed = Math.ceil((headcount || 0) / slots);
   return needed > base ? needed : base;
 }
@@ -360,6 +369,17 @@ function getBreakSlotsForShiftAndQueue(shift, queue) {
       return PEAK_MORNING_CALL_BREAK_SLOTS;
     }
     return MORNING_CALL_BREAK_SLOTS;
+  }
+
+  // Peak absolute applies to Afternoon Call too
+  // (2026-12-21): Afternoon slots now run 12:00-5:00 PM,
+  // so in peak mode Call agents only get slots starting
+  // at or after 2:00 PM, outside the peak window.
+  if (shift === "Afternoon" && isCallFamilyQueue(queue) && isPeakCoverModeOn()) {
+    return (BREAK_SLOTS[shift] || []).filter(function(slot) {
+      return slot.start === "2:00 PM" || slot.start === "3:00 PM" ||
+        slot.start === "4:00 PM";
+    });
   }
 
   return BREAK_SLOTS[shift] || [];
@@ -474,7 +494,7 @@ function findBreakAssignment(options) {
   // spread out as the headcount allows.
   var maxPasses = 1;
   orderedQueueCandidates.forEach(function(candidateQueue) {
-    var cap = maxConcurrentForQueue(candidateQueue);
+    var cap = maxConcurrentForQueue(candidateQueue, options.shift);
     if (cap > maxPasses) maxPasses = cap;
   });
   for (var maxAllowed = 1; maxAllowed <= maxPasses; maxAllowed++) {
@@ -498,7 +518,7 @@ function findBreakAssignment(options) {
       for (var q = 0; q < orderedQueueCandidates.length; q++) {
         var candidateQueue = orderedQueueCandidates[q];
 
-        if (maxAllowed > maxConcurrentForQueue(candidateQueue)) {
+        if (maxAllowed > maxConcurrentForQueue(candidateQueue, options.shift)) {
           continue;
         }
         if (hasQueueCoverageConflict(
@@ -506,7 +526,8 @@ function findBreakAssignment(options) {
           candidateQueue,
           candidateOut,
           candidateBack,
-          maxAllowed
+          maxAllowed,
+          options.shift
         )) {
           continue;
         }
@@ -525,10 +546,11 @@ function findBreakAssignment(options) {
   // for the same queue so no agent is left without a break.
   if (orderedQueueCandidates.length > 0) {
     var fallbackQueue = orderedQueueCandidates[0];
-    var fallbackCap = maxConcurrentForQueue(fallbackQueue);
+    var fallbackCap = maxConcurrentForQueue(fallbackQueue, options.shift);
 
     var sameQueueBreaks = options.scheduledBreaks.filter(function(assignment) {
-      return coverageKey(assignment.queue) === coverageKey(fallbackQueue);
+      return coverageKey(assignment.queue) === coverageKey(fallbackQueue) &&
+        assignment.shift === options.shift;
     });
 
     if (sameQueueBreaks.length > 0 && options.availableSlots.length > 0) {
@@ -575,8 +597,14 @@ function findBreakAssignment(options) {
         // fewer occupants than the limit) — fixed slots are
         // never shared by exact time here, because the pass
         // loop above already had its chance at them.
-        if (isBreakWithinShiftHours(options.shift, options.scheduleDate, overflowOut, overflowBack) &&
-            !hasQueueCoverageConflict(options.scheduledBreaks, fallbackQueue, overflowOut, overflowBack, fallbackCap)) {
+        // Afternoon overflow must still end by 5:00 PM
+        // (2026-12-21): never append a 5-6 or 6-7 PM slot.
+        var overflowEndsInWindow = options.shift !== "Afternoon" ||
+          overflowBack.getHours() < 17 ||
+          (overflowBack.getHours() === 17 && overflowBack.getMinutes() === 0);
+        if (overflowEndsInWindow &&
+            isBreakWithinShiftHours(options.shift, options.scheduleDate, overflowOut, overflowBack) &&
+            !hasQueueCoverageConflict(options.scheduledBreaks, fallbackQueue, overflowOut, overflowBack, fallbackCap, options.shift)) {
           return {
             slot: {
               slot: prefix + String(maxSlotIndex + 1),
@@ -641,7 +669,7 @@ function findBreakAssignment(options) {
           }
         });
         if (emptiest) {
-          var fallbackKey = coverageKey(fallbackQueue);
+          var fallbackKey = coverageKey(fallbackQueue) + "|" + options.shift;
           var neededCap = emptiest.occupants + 1;
           if (!COVERAGE_CAP_OVERRIDES[fallbackKey] ||
               COVERAGE_CAP_OVERRIDES[fallbackKey] < neededCap) {
@@ -827,7 +855,7 @@ function breaksOverlap(startA, endA, startB, endB) {
  * slot only (first pass), 2 means share with one other
  * agent, and so on up to the queue's limit. Defaults to
  * maxConcurrentForQueue(queue).
- * Counting is by coverage group across ALL shifts
+ * Counting is by coverage group within the shift
  * (2026-12-13, Winner's no-two rule): a Morning break and
  * an Afternoon break on the same queue never overlap.
  * @param {Array<Object>} assignments
@@ -837,16 +865,23 @@ function breaksOverlap(startA, endA, startB, endB) {
  * @param {number} maxAllowed
  * @returns {boolean}
  */
-function hasQueueCoverageConflict(assignments, queue, start, end, maxAllowed) {
+function hasQueueCoverageConflict(assignments, queue, start, end, maxAllowed, shift) {
   var key = coverageKey(queue);
   var limit = (typeof maxAllowed === "number" && maxAllowed > 0)
     ? maxAllowed
-    : maxConcurrentForQueue(queue);
+    : maxConcurrentForQueue(queue, shift);
 
   var overlapping = 0;
   for (var i = 0; i < assignments.length; i++) {
     var assignment = assignments[i];
     if (coverageKey(assignment.queue) !== key) continue;
+    // No-two applies within a shift (2026-12-21):
+    // Afternoon breaks end by 5:00 PM, inside the
+    // Morning break window, so Morning and Afternoon
+    // agents on the same queue may break at the same
+    // time; within each shift the limit holds. Night
+    // never overlaps the day shifts.
+    if (shift && assignment.shift !== shift) continue;
     if (breaksOverlap(assignment.start, assignment.end, start, end)) {
       overlapping++;
       if (overlapping >= limit) return true;
@@ -860,7 +895,7 @@ function hasQueueCoverageConflict(assignments, queue, start, end, maxAllowed) {
  * (2026-12-13): at any instant, no queue may have more
  * agents on break than its limit (maxConcurrentForQueue:
  * Clara 3, everything else 1). Counting is by
- * coverage group across all shifts, Night included.
+ * coverage group within each shift, Night included.
  * Sweep-line check, so back-to-back breaks that merely
  * touch at the edges do not count as overlapping.
  * @param {Array<Object>} assignments
@@ -868,7 +903,7 @@ function hasQueueCoverageConflict(assignments, queue, start, end, maxAllowed) {
 function validateGeneratedBreakAssignments(assignments) {
   var byQueue = {};
   assignments.forEach(function(a) {
-    var key = coverageKey(a.queue);
+    var key = coverageKey(a.queue) + "|" + a.shift;
     if (!byQueue[key]) byQueue[key] = [];
     byQueue[key].push(a);
   });
@@ -877,16 +912,18 @@ function validateGeneratedBreakAssignments(assignments) {
     var list = byQueue[key];
     var events = [];
     list.forEach(function(a) {
-      events.push({ t: a.start.getTime(), d: 1, agent: a.agent });
-      events.push({ t: a.end.getTime(), d: -1, agent: a.agent });
+      events.push({ t: a.start.getTime(), d: 1, agent: a.agent, shift: a.shift });
+      events.push({ t: a.end.getTime(), d: -1, agent: a.agent, shift: a.shift });
     });
     // Ends before starts at equal times: back-to-back is not overlap.
     events.sort(function(x, y) { return x.t - y.t || x.d - y.d; });
-    var limit = maxConcurrentForQueue(list[0].queue);
     var concurrent = 0;
     for (var i = 0; i < events.length; i++) {
       concurrent += events[i].d;
-      if (concurrent > limit) {
+      // Limit is per shift (2026-12-21): the break that
+      // starts is judged against its own shift's limit.
+      var limit = maxConcurrentForQueue(list[0].queue, events[i].shift);
+      if (events[i].d > 0 && concurrent > limit) {
         throw new Error(
           "Queue coverage violated for queue '" + list[0].queue +
           "': more than " + limit +

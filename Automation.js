@@ -86,7 +86,11 @@ function startBreak() {
       sameGroupShiftCount++;
     }
 
-    if (rowQueueKey === queueKey && r[COL.STATUS] === STATUS.ON_BREAK) {
+    // No-two counts within the shift (2026-12-21), same
+    // as generation: a Morning agent on break does not
+    // block an Afternoon agent's scheduled break.
+    if (rowQueueKey === queueKey && r[COL.SHIFT] === shift &&
+        r[COL.STATUS] === STATUS.ON_BREAK) {
       sameQueueOnBreak++;
     }
 

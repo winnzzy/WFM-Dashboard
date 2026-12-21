@@ -15,12 +15,11 @@ var BREAK_WINDOWS = {
   // The window runs to the 5:00 PM close so a late
   // overflow start never demands an override.
   Morning:    { start: 11, end: 17 },
-  // Afternoon breaks start 4:00-6:00 PM, after Morning
-  // breaks end, so Morning and Afternoon agents on the
-  // same queue never break at the same time. A start
-  // before 4:00 PM is off-pattern and asks for an
-  // override; the window ends at the 8:00 PM close.
-  Afternoon:  { start: 16, end: 20 },
+  // Afternoon breaks end by 5:00 PM at the latest
+  // (2026-12-21, Winner): hourly slots 12:00-5:00 PM,
+  // so starts run 12:00-4:00 PM. A start at or after
+  // 5:00 PM is off-pattern and asks for an override.
+  Afternoon:  { start: 12, end: 17 },
   // Night rests are staggered 12:00-3:00 AM and
   // 3:00-6:00 AM, so the window opens at midnight.
   Night:      { start: 0,  end: 6  }
